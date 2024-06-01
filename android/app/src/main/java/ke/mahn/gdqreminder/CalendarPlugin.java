@@ -31,6 +31,7 @@ import java.util.concurrent.TimeUnit;
 public class CalendarPlugin extends Plugin {
     static final String CALENDAR = "calendar";
 
+    // TODO: Remove calling runnable, rely on background task only
     @Override
     public void load() {
         PeriodicWorkRequest request = new PeriodicWorkRequest.Builder(RefreshTimesForCurrentEvent.class, 15, TimeUnit.MINUTES).build();
