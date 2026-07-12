@@ -16,9 +16,9 @@ const openSidebar = async (page: Page) => {
   await page.reload();
   await page.waitForSelector(".run .runName");
 
-  await page.click('mwc-top-app-bar-fixed[data-test-selector="main"] [slot="navigationIcon"]');
-  await expect(page.locator("md-list-item.rotating")).toHaveCount(0, { timeout: 40_000 });
-  await expect(page.locator(".mdc-snackbar--open")).toHaveCount(0);
+  await page.click('[data-test="toggle-drawer"]');
+  await expect(page.locator('[data-test="event-loading-item"]')).toHaveCount(0, { timeout: 40_000 });
+  await expect(page.locator("m3e-snackbar")).toHaveCount(0);
 };
 
 // real touch input through the browser, so passive listeners and native scrolling apply as on a device
@@ -37,7 +37,7 @@ const touchDrag = async (page: Page, from: { x: number; y: number }, dx: number,
 };
 
 const pullDown = async (page: Page, distance: number) => {
-  const firstEvent = await page.locator("md-list md-list-item").first().boundingBox();
+  const firstEvent = await page.locator('[data-test="event-item"]').first().boundingBox();
   const x = firstEvent!.x + firstEvent!.width / 2;
   const y = firstEvent!.y + firstEvent!.height / 2;
 
@@ -64,14 +64,13 @@ test("pulling the event list down refetches events despite the cache", async ({ 
   await refetch;
 
   // the list is pushed down, and the spinner fits into the gap without being clipped
-  await expect(page.locator(".pullToRefresh md-list")).toHaveAttribute("style", /translateY\(64px\)/);
+  await expect(page.locator(".pullToRefresh m3e-list")).toHaveAttribute("style", /translateY\(64px\)/);
   await expect(indicator).toHaveClass(/visible/);
   await page.waitForTimeout(300); // let the settle transition finish
-  const listTop = (await page.locator(".pullToRefresh md-list").boundingBox())!.y;
+  const listTop = (await page.locator(".pullToRefresh m3e-list").boundingBox())!.y;
   const scrollerTop = await page.evaluate(
     () =>
-      document.querySelector("mwc-drawer")!.shadowRoot!.querySelector(".mdc-drawer__content")!.getBoundingClientRect()
-        .top,
+      document.querySelector("m3e-drawer-container")!.shadowRoot!.querySelector(".start")!.getBoundingClientRect().top,
   );
   const spinner = (await indicator.boundingBox())!;
   expect(spinner.height).toBeCloseTo(40, 0);
@@ -79,7 +78,7 @@ test("pulling the event list down refetches events despite the cache", async ({ 
   expect(spinner.y + spinner.height).toBeLessThanOrEqual(listTop);
 
   await expect(indicator).not.toHaveClass(/visible/, { timeout: 15_000 });
-  await expect(page.locator("md-list md-list-item:not(.rotating)").first()).toBeVisible();
+  await expect(page.locator('[data-test="event-item"]').first()).toBeVisible();
 });
 
 test("a short pull snaps back without refetching", async ({ page }) => {
@@ -104,7 +103,7 @@ test("a failed refresh keeps the cached events and tells the user", async ({ pag
   test.setTimeout(90_000);
   await openSidebar(page);
 
-  const sidebarItems = page.locator("md-list md-list-item:not(.rotating)");
+  const sidebarItems = page.locator('[data-test="event-item"]');
   const eventsBefore = await sidebarItems.allTextContents();
 
   await page.route(
@@ -113,11 +112,9 @@ test("a failed refresh keeps the cached events and tells the user", async ({ pag
   );
   await pullDown(page, 300);
 
-  await expect(page.locator(".mdc-snackbar--open .mdc-snackbar__label")).toContainText(
-    "Couldn't refresh events",
-  );
+  await expect(page.locator("m3e-snackbar")).toContainText("Couldn't refresh events");
   // the toast itself stays vague
-  await expect(page.locator(".mdc-snackbar--open .mdc-snackbar__label")).not.toContainText("internet");
+  await expect(page.locator("m3e-snackbar")).not.toContainText("internet");
   await expect(page.locator('[data-test="pull-to-refresh-indicator"]')).not.toHaveClass(/visible/);
   expect(await sidebarItems.allTextContents()).toEqual(eventsBefore);
 });
@@ -133,12 +130,11 @@ test("the details of a failed refresh can be opened and copied as markdown", asy
   );
   await pullDown(page, 300);
 
-  const action = page.locator(".mdc-snackbar--open md-text-button.mdc-snackbar__action");
+  const action = page.locator("m3e-snackbar m3e-button");
   await expect(action).toHaveText("More info");
   await action.click();
 
-  const dialog = page.locator('[data-test="error-details-dialog"]');
-  await expect(dialog).toHaveAttribute("open", "");
+  await expect(page.getByRole("dialog", { name: "Error details" })).toBeVisible();
   const report = page.locator('[data-test="error-details-report"]');
   await expect(report).toContainText("### GDQ Reminder: refreshing events failed");
   await expect(report).toContainText("| HTTP status | 503 |");
@@ -155,7 +151,8 @@ test("the details of a failed refresh can be opened and copied as markdown", asy
 test("the drawer can still be swiped shut and open after pulling", async ({ page }) => {
   test.setTimeout(90_000);
   await openSidebar(page);
-  const drawerOpen = () => page.evaluate(() => (document.querySelector("mwc-drawer") as unknown as { open: boolean }).open);
+  const drawerOpen = () =>
+    page.evaluate(() => (document.querySelector("m3e-drawer-container") as unknown as { start: boolean }).start);
 
   await pullDown(page, 80);
   await touchDrag(page, { x: 200, y: 400 }, -180, 0);
