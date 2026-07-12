@@ -1,6 +1,8 @@
 <script lang="ts">
 import { computed, defineComponent, ref, toRef } from "vue";
-import "@material/web/all.js";
+import "@m3e/web/list";
+import "@m3e/web/icon";
+import "@m3e/web/progress-indicator";
 import { GDQEventData } from "@/interfaces/GDQEvent";
 
 // all distances in px; the list follows the finger at half its speed
@@ -36,7 +38,7 @@ export default defineComponent({
     const dragging = ref(false);
     let gesture: { identifier: number; startX: number; startY: number } | null = null;
 
-    // the list scrolls inside mwc-drawer's shadow DOM, so walk up through slots and shadow hosts
+    // the list scrolls inside m3e-drawer-container's shadow DOM, so walk up through slots and shadow hosts
     const isScrolledToTop = () => {
       let node: Element | null = root.value ?? null;
       while (node) {
@@ -141,31 +143,29 @@ export default defineComponent({
       :style="{ transform: indicatorTransform }"
       data-test="pull-to-refresh-indicator"
     >
-      <md-circular-progress
+      <m3e-circular-progress-indicator
         :indeterminate="refreshing"
+        :max="1"
         :value="pullProgress * 0.8"
         :aria-label="$t('sidebar.refreshing')"
-      ></md-circular-progress>
+      ></m3e-circular-progress-indicator>
     </div>
-    <md-list :class="{ dragging }" :style="{ transform: pullOffset > 0 ? `translateY(${pullOffset}px)` : '' }">
-      <md-list-item
+    <m3e-list :class="{ dragging }" :style="{ transform: pullOffset > 0 ? `translateY(${pullOffset}px)` : '' }">
+      <m3e-list-item
         v-for="event in Object.values(eventsByIDs).sort((a, b) => new Date(b.datetime).getTime() - new Date(a.datetime).getTime())"
         :key="event.short"
+        class="event-item"
+        data-test="event-item"
         @click="$emit('onUpdateCurrentEvent', event)"
-        >{{ event.short.toUpperCase() }}</md-list-item
+        >{{ event.short.toUpperCase() }}</m3e-list-item
       >
-      <md-list-item v-if="!doneLoading" class="rotating">
-        <md-icon>autorenew</md-icon>
-      </md-list-item>
-    </md-list>
+      <m3e-list-item v-if="!doneLoading" class="rotating loading-item" data-test="event-loading-item">
+        <m3e-icon name="autorenew"></m3e-icon>
+      </m3e-list-item>
+    </m3e-list>
   </div>
 </template>
 
-<style lang="scss">
-.mdc-drawer__header {
-  padding-top: var(--safe-area-inset-top);
-}
-</style>
 <style lang="scss" scoped>
 .pullToRefresh {
   position: relative;
@@ -173,7 +173,7 @@ export default defineComponent({
   min-height: 100%;
 }
 
-md-list {
+m3e-list {
   transition: transform 200ms cubic-bezier(0.4, 0, 0.2, 1);
 
   &.dragging {
@@ -212,13 +212,13 @@ md-list {
     transition: none;
   }
 
-  md-circular-progress {
-    --md-circular-progress-size: 36px;
-    --md-circular-progress-active-indicator-width: 10;
+  m3e-circular-progress-indicator {
+    --m3e-circular-flat-progress-indicator-diameter: 36px;
+    --m3e-circular-progress-indicator-thickness: 4px;
     opacity: 0.5;
   }
 
-  &.armed md-circular-progress {
+  &.armed m3e-circular-progress-indicator {
     opacity: 1;
   }
 }
@@ -251,11 +251,16 @@ md-list {
     transform: rotate(360deg);
   }
 }
-.rotating md-icon {
+.rotating m3e-icon {
   -webkit-animation: rotating 2s linear infinite;
   -moz-animation: rotating 2s linear infinite;
   -ms-animation: rotating 2s linear infinite;
   -o-animation: rotating 2s linear infinite;
   animation: rotating 2s linear infinite;
+}
+
+.event-item,
+.loading-item {
+  cursor: pointer;
 }
 </style>
