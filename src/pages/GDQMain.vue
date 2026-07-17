@@ -81,6 +81,7 @@ export default defineComponent({
 
     const parameters = new LocationHashParameters();
     const date = parameters.getKey("date");
+    const hasDateOverride = Boolean(date);
     let dateProvider = new RealDateProvider();
     if (date) {
       dateProvider = new FakeDateProvider(new Date(decodeURIComponent(date)));
@@ -536,20 +537,68 @@ export default defineComponent({
       }
     };
 
+    const selectNearbyEventIDs = (
+      sortedEvents: GDQEventData[],
+      reference: Date,
+      limit: number,
+    ): number[] => {
+      if (sortedEvents.length <= limit) {
+        return sortedEvents.map((event) => event.id);
+      }
+
+      const referenceTime = reference.getTime();
+      let pivotIndex = sortedEvents.findIndex(
+        (event) => new Date(event.datetime).getTime() <= referenceTime,
+      );
+      if (pivotIndex < 0) {
+        pivotIndex = sortedEvents.length - 1;
+      }
+
+      const selectedIDs: number[] = [];
+      for (let offset = 0; selectedIDs.length < limit; offset++) {
+        const leftIndex = pivotIndex - offset;
+        if (leftIndex >= 0) {
+          const leftID = sortedEvents[leftIndex].id;
+          if (!selectedIDs.includes(leftID)) {
+            selectedIDs.push(leftID);
+            if (selectedIDs.length >= limit) {
+              break;
+            }
+          }
+        }
+
+        if (offset === 0) {
+          continue;
+        }
+
+        const rightIndex = pivotIndex + offset;
+        if (rightIndex < sortedEvents.length) {
+          const rightID = sortedEvents[rightIndex].id;
+          if (!selectedIDs.includes(rightID)) {
+            selectedIDs.push(rightID);
+          }
+        }
+      }
+
+      return selectedIDs;
+    };
+
+    const sortAndFilterEvents = (eventData: GDQEventData[]) =>
+      eventData
+        .filter((a) => a.short.toLowerCase().includes("gdq"))
+        .filter((a) => !a.short.toLowerCase().includes("cgdq"))
+        .sort(
+          (a, b) =>
+            new Date(b.datetime).getTime() -
+            new Date(a.datetime).getTime(),
+        );
+
     const toEventsByID = (eventData: GDQEventData[]) =>
       Object.fromEntries(
-        eventData
-          .filter((a) => a.short.toLowerCase().includes("gdq"))
-          .filter((a) => !a.short.toLowerCase().includes("cgdq"))
-          .sort(
-            (a, b) =>
-              new Date(b.datetime).getTime() -
-              new Date(a.datetime).getTime(),
-          )
-          .map((singleEvent): [number, GDQEventData] => [
-            singleEvent.id,
-            singleEvent,
-          ]),
+        sortAndFilterEvents(eventData).map((singleEvent): [number, GDQEventData] => [
+          singleEvent.id,
+          singleEvent,
+        ]),
       );
 
     const markEventRuns = (eventID: number, hasRuns: boolean) => {
@@ -565,37 +614,52 @@ export default defineComponent({
       }
     };
 
-    const loadEventsAndRuns = async (eventsAfter: Date, forceRefresh = false) => {
-      const eventData = await EventsData.getEventsData(eventsAfter, { forceRefresh });
+    const loadEventsAndRuns = async (
+      eventsAfter: Date,
+      options?: { prioritizeAroundSimulatedNow?: boolean; forceRefresh?: boolean },
+    ) => {
+      const prioritizeAroundSimulatedNow = options?.prioritizeAroundSimulatedNow ?? false;
+      const eventData = await EventsData.getEventsData(eventsAfter, {
+        forceRefresh: options?.forceRefresh ?? false,
+      });
+      const sortedEvents = sortAndFilterEvents(eventData);
       const newEventsByID = toEventsByID(eventData);
 
-      const sortedEventIDs = Object.keys(newEventsByID).map((eventID) => parseInt(eventID));
+      const sortedEventIDs = prioritizeAroundSimulatedNow
+        ? selectNearbyEventIDs(sortedEvents, now, 3)
+        : sortedEvents.map((event) => event.id);
 
-      // Only block startup until we find the first event with runs.
+      // For normal startup, block until we find the first event with runs.
+      // For hash-based date overrides, load only a small set around simulated now
+      // so splash can disappear quickly even on cold cache.
       let firstEventWithRuns: number | null = null;
       for (const eventID of sortedEventIDs) {
         const hasRuns = await loadRuns(eventID);
         markEventRuns(eventID, hasRuns);
-        if (hasRuns) {
+        if (hasRuns && firstEventWithRuns === null) {
           firstEventWithRuns = eventID;
-          break;
+          if (!prioritizeAroundSimulatedNow) {
+            break;
+          }
         }
       }
 
-      // Prefetch a few additional events without delaying initial render.
-      const prefetchCandidates = sortedEventIDs
-        .filter((eventID) => eventID !== firstEventWithRuns)
-        .slice(0, 3);
-      void Promise.all(
-        prefetchCandidates.map(async (eventID) => {
-          markEventRuns(eventID, await loadRuns(eventID));
-        }),
-      ).then(() => {
-        eventsByIDs.value = filterEventsWithoutRuns({
-          ...eventsByIDs.value,
-          ...newEventsByID,
+      if (!prioritizeAroundSimulatedNow) {
+        // Prefetch a few additional events without delaying initial render.
+        const prefetchCandidates = sortedEventIDs
+          .filter((eventID) => eventID !== firstEventWithRuns)
+          .slice(0, 3);
+        void Promise.all(
+          prefetchCandidates.map(async (eventID) => {
+            markEventRuns(eventID, await loadRuns(eventID));
+          }),
+        ).then(() => {
+          eventsByIDs.value = filterEventsWithoutRuns({
+            ...eventsByIDs.value,
+            ...newEventsByID,
+          });
         });
-      });
+      }
 
       eventsByIDs.value = filterEventsWithoutRuns({
         ...eventsByIDs.value,
@@ -611,8 +675,8 @@ export default defineComponent({
       });
     };
 
-    const roughly8MonthsAgo = () => {
-      const date = dateProvider.getCurrent();
+    const roughly8MonthsAgo = (reference = dateProvider.getCurrent()) => {
+      const date = new Date(reference);
       date.setFullYear(date.getFullYear(), date.getMonth() - 8, 1);
       return date;
     };
@@ -625,19 +689,17 @@ export default defineComponent({
       );
     };
 
-    const isEventWithRuns = (event: GDQEventData) => {
-      return !!runsByEventID.value[event.id] && runsByEventID.value[event.id].length > 0;
+    const eventsWithRuns = () => {
+      return getSortedEventsByDate()
+        .map((event) => ({
+          event,
+          runs: runsByEventID.value[event.id]?.map(([, run]) => run) ?? [],
+        }))
+        .filter(({ runs }) => runs.length > 0);
     };
 
     const pickInitialEvent = (eventList: GDQEventData[]) => {
-      const eventsWithRuns = eventList
-        .filter((event) => isEventWithRuns(event))
-        .map((event) => ({
-          event,
-          runs: (runsByEventID.value[event.id] || []).map(([, run]) => run),
-        }));
-
-      const selected = selectDefaultEvent(eventsWithRuns, now);
+      const selected = selectDefaultEvent(eventsWithRuns(), now);
       if (selected) {
         return selected;
       }
@@ -645,26 +707,20 @@ export default defineComponent({
       return eventList[0];
     };
 
-    const eventsWithRuns = () => {
-      return Object.values(eventsByIDs.value)
-        .map((event) => ({
-          event,
-          runs:
-            runsByEventID.value[event.id]?.map(([, run]) => run) ?? [],
-        }))
-        .filter(({ runs }) => runs.length > 0);
-    };
-
-    hydrateSeededData();
-    const seededInitialEvent = pickInitialEvent(getSortedEventsByDate());
-    if (seededInitialEvent) {
-      void updateCurrentEvent(seededInitialEvent).then(() => {
-        showOnboardingSnackbarIfNeeded();
-      });
+    if (!hasDateOverride) {
+      hydrateSeededData();
+      const seededInitialEvent = pickInitialEvent(getSortedEventsByDate());
+      if (seededInitialEvent) {
+        void updateCurrentEvent(seededInitialEvent).then(() => {
+          showOnboardingSnackbarIfNeeded();
+        });
+      }
     }
 
     const initialLoad = (async () => {
-      await loadEventsAndRuns(roughly8MonthsAgo());
+      await loadEventsAndRuns(roughly8MonthsAgo(), {
+        prioritizeAroundSimulatedNow: hasDateOverride,
+      });
 
       const refreshedInitialEvent = pickInitialEvent(getSortedEventsByDate());
       if (refreshedInitialEvent && refreshedInitialEvent.id !== currentEventID.value) {
@@ -673,6 +729,10 @@ export default defineComponent({
 
       if (currentEventID.value > 0) {
         showOnboardingSnackbarIfNeeded();
+      }
+
+      if (hasDateOverride && currentEventID.value > 0) {
+        void loadEventsAndRuns(roughly8MonthsAgo(new Date()));
       }
 
       setTimeout(async () => {
@@ -688,7 +748,7 @@ export default defineComponent({
       }
       refreshingEvents.value = true;
       try {
-        await loadEventsAndRuns(roughly8MonthsAgo(), true);
+        await loadEventsAndRuns(roughly8MonthsAgo(), { forceRefresh: true });
         await loadAllEvents(true);
         syncFollowedEvents();
       } catch (e) {
