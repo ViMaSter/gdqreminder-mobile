@@ -44,7 +44,7 @@
     "pinia": "^4.1.0",
     "vue": "^3.5.46",
     "vue-i18n": "^11.4.24",
-    "vue-router": "5.5.3"
+    "vue-router": "5.6.0"
   },
   "devDependencies": {
     "@capacitor/cli": "^8.6.3",
