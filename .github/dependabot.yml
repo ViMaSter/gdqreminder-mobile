@@ -8,6 +8,11 @@ updates:
       - "autoupdate"
     open-pull-requests-limit: 100
     groups:
+      # Capacitor core and its official plugins share a peer dependency on
+      # @capacitor/core, so major bumps can only land together.
+      capacitor:
+        patterns:
+          - "@capacitor/*"
       sentry:
         patterns:
           - "@sentry/*"
