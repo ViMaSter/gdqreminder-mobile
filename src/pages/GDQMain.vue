@@ -865,7 +865,23 @@ export default defineComponent({
       return "";
     });
 
+    const activeSearchLabel = computed(() => {
+      if (!searchQuery.value.trim()) {
+        return "";
+      }
+      return t("search.active", {
+        query: searchQuery.value.trim(),
+      });
+    });
+
     const activeSearchTerms = computed(() => parseSearchKeywords(searchQuery.value));
+
+    const activeFilterAndSearchLabel = computed(() => {
+      const labels = [activeFilterLabel.value, activeSearchLabel.value].filter(
+        (label) => label.length > 0,
+      );
+      return labels.join(" • ");
+    });
 
     function refreshRuns() {
       const orderedRuns = runsByEventID.value[currentEventID.value];
@@ -1040,6 +1056,7 @@ export default defineComponent({
       currentEventID,
       activeFilter,
       activeFilterLabel,
+      activeFilterAndSearchLabel,
       searchQuery,
       searchActive,
       searchPlaceholder,
@@ -1111,7 +1128,7 @@ export default defineComponent({
 
 <template>
   <div ref="wrapper" :class="generateContainerClassNames()">
-    <m3e-dialog ref="dialog" class="friendCodeDialog" data-test="friend-dialog" dismissible>
+    <m3e-dialog ref="dialog" class="friendCodeDialog" data-test="friend-dialog">
       <span slot="header">{{$t('friendCodes.headline')}}</span>
       <div class="dialogContent">
         {{$t('friendCodes.content-yourCode')}}
@@ -1135,7 +1152,7 @@ export default defineComponent({
         <b>{{$t('note')}}:</b> {{$t('friendCodes.note-friendCode')}}
         <br />
         <br />
-        <m3e-form-field class="friendCodeInput" variant="outlined" hideSubscript="auto">
+        <m3e-form-field class="friendCodeInput" variant="filled" hideSubscript="always">
           <label slot="label" for="friendCodeInput">{{$t('friendCodes.label-friendCode')}}</label>
           <input
             id="friendCodeInput"
@@ -1158,7 +1175,7 @@ export default defineComponent({
       @onClosing="snackbarAction"
     />
     <ErrorDetailsDialog ref="errorDetailsDialog" />
-    <m3e-drawer-container ref="drawer" start-mode="over">
+    <m3e-drawer-container ref="drawer" start-mode="side" start-divider>
       <div slot="start" class="sidebarPane">
         <span ref="eventHeader" class="sidebarTitle">{{ $t('sidebar.headline') }}</span>
         <GDQSidebar
@@ -1186,8 +1203,8 @@ export default defineComponent({
         ></GDQHeader>
 
         <div class="top-bar-adjust" id="runs">
-          <div :class="['activeFilterBar', { hidden: activeFilter === '' }]">
-            <span class="activeFilterBarContent" data-test="active-filter-label">{{ activeFilterLabel }}</span>
+          <div :class="['activeFilterBar', { hidden: activeFilterAndSearchLabel === '' }]">
+            <span class="activeFilterBarContent" data-test="active-filter-label">{{ activeFilterAndSearchLabel }}</span>
           </div>
           <div class="transition"></div>
           <template
@@ -1220,6 +1237,18 @@ m3e-drawer-container {
   --drawer-header-padding-left: 1rem;
   --drawer-header-padding-right: 0.75rem;
   --m3e-drawer-container-width: 256px;
+  --m3e-drawer-container-color: var(--mdc-theme-surface);
+  --m3e-drawer-container-elevation: none;
+  --m3e-drawer-divider-color: rgba(0, 0, 0, 0.12);
+  --m3e-drawer-divider-thickness: 1px;
+  // keeps the headline vertically aligned with the event name in the app bar
+  --sidebar-title-block-padding: 0.75rem;
+}
+
+@media (min-width: 600px) {
+  m3e-drawer-container {
+    --sidebar-title-block-padding: 1rem;
+  }
 }
 
 m3e-drawer-container > * {
@@ -1227,16 +1256,17 @@ m3e-drawer-container > * {
 }
 
 .friendCodeDialog {
-  --m3e-dialog-min-width: min(600px, 81vw);
-  --m3e-dialog-max-width: min(600px, 81vw);
+  --m3e-dialog-min-width: min(600px, 80vw);
+  --m3e-dialog-max-width: min(600px, 80vw);
   --m3e-dialog-shape: 1.5rem;
   --m3e-dialog-color: var(--mdc-theme-on-surface);
   --m3e-dialog-container-color: var(--mdc-theme-surface);
+  --m3e-dialog-content-tracking: normal;
 }
 
 .dialogContent {
   .yourFriendCode {
-    width: calc(100% - 3.5rem);
+    width: 85%;
   }
 }
 
@@ -1244,7 +1274,11 @@ m3e-drawer-container > * {
   width: 100%;
 }
 
-
+.friendCodeInput {
+  --m3e-form-field-container-color: var(--mdc-theme-surface);
+  --m3e-form-field-hover-container-color: var(--mdc-theme-on-surface);
+  --m3e-form-field-focused-outline-color: var(--mdc-theme-primary);
+}
 
 .dialogActions {
   display: flex;
@@ -1253,27 +1287,38 @@ m3e-drawer-container > * {
 }
 
 .dialogButton {
-  border: 0;
-  background: transparent;
-  color: var(--mdc-theme-on-surface);
-  font-weight: 500;
-  padding: 0.4rem 0.7rem;
-  border-radius: 0.5rem;
+  --m3e-text-button-label-text-color: var(--md-sys-color-primary);
+  --m3e-text-button-hover-label-text-color: var(--md-sys-color-primary);
+  --m3e-text-button-focus-label-text-color: var(--md-sys-color-primary);
+  --m3e-text-button-pressed-label-text-color: var(--md-sys-color-primary);
+  --m3e-text-button-hover-state-layer-color: var(--md-sys-color-primary);
+  --m3e-text-button-pressed-state-layer-color: var(--md-sys-color-primary);
 }
 
 .sidebarPane {
+  display: flex;
+  flex-direction: column;
   padding-top: var(--safe-area-inset-top);
   background: var(--mdc-theme-surface);
 }
 
+// fill the space below the headline instead of a full pane height, so the pane doesn't overflow
+.sidebarPane > .pullToRefresh {
+  flex: 1 0 auto;
+  min-height: 0;
+}
+
 .sidebarTitle {
   display: block;
-  padding: 1rem var(--drawer-header-padding-right) 1rem var(--drawer-header-padding-left);
+  padding: var(--sidebar-title-block-padding) var(--drawer-header-padding-right) var(--sidebar-title-block-padding)
+    var(--drawer-header-padding-left);
   font-family: Roboto, sans-serif;
   font-size: 1.25rem;
   font-weight: 500;
   line-height: 2rem;
   letter-spacing: 0.015625rem;
+  // same gap to the first event as the previous MDC drawer header
+  margin-bottom: 15px;
 }
 
 .padding {
@@ -1338,13 +1383,23 @@ m3e-drawer-container > * {
   }
 }
 
-#appContent {
-  width: 100vw;
+// the drawer container needs a definite height, otherwise it grows with the run list
+// and nothing scrolls; #runs is the scroll container below the app bar, as before
+m3e-drawer-container {
+  height: 100%;
 }
 
-#appContent,
-#runs {
+#appContent {
+  width: 100vw;
   height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+#runs {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
 }
 
 #runs {

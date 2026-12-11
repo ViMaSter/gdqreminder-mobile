@@ -436,7 +436,7 @@ m3e-list-action {
 }
 
 m3e-app-bar {
-  --m3e-app-bar-title-text-color: var(--md-theme-on-primary);
+  --m3e-app-bar-title-text-color: var(--mdc-theme-on-primary);
   --m3e-app-bar-small-title-text-font-size: 1.25rem;
   --m3e-app-bar-padding-left: 0.25rem;
   --m3e-app-bar-padding-right: 0.75rem;

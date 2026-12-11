@@ -120,7 +120,8 @@ const open = () => {
     };
 
     snackbar.duration = duration;
-    snackbar.dismissible = closeOnEscape.value;
+    // no close button, matching the previous MDC snackbar; actions, timeouts and close() dismiss it
+    snackbar.dismissible = false;
 
     if (hasAction.value) {
       snackbar.action = action.value?.label ?? actionButtonText.value;
@@ -176,7 +177,7 @@ const open = () => {
 
   if (hasAction.value) {
     const actionLabel = action.value?.label ?? actionButtonText.value;
-    window.M3eSnackbar.open(message, actionLabel, closeOnEscape.value, {
+    window.M3eSnackbar.open(message, actionLabel, false, {
       duration,
       actionCallback: () => {
         action.value?.callback();
@@ -186,7 +187,7 @@ const open = () => {
       },
     });
   } else {
-    window.M3eSnackbar.open(message, closeOnEscape.value, {
+    window.M3eSnackbar.open(message, false, {
       duration,
     });
   }
@@ -274,9 +275,38 @@ defineExpose({
   display: none;
 }
 
+// keeps the look of the previous MDC snackbar: a dark surface in both themes,
+// floating 8px above the bottom edge and spanning the width on phones
 m3e-snackbar {
-  --m3e-snackbar-margin: calc(var(--safe-area-inset-bottom) + 0.75rem);
+  --m3e-snackbar-margin: calc(var(--safe-area-inset-bottom, 0px) + 8px);
+  --m3e-snackbar-container-color: #333333;
+  --m3e-snackbar-container-shape: 4px;
+  --m3e-snackbar-padding: 0 8px 0 16px;
+  --m3e-snackbar-min-width: 344px;
+  --m3e-snackbar-max-width: 672px;
+  --m3e-snackbar-supporting-text-color: rgba(255, 255, 255, 0.87);
+  --m3e-snackbar-supporting-text-font-size: 0.875rem;
   --m3e-snackbar-supporting-text-font-weight: 400;
+  --m3e-snackbar-supporting-text-line-height: 1.25rem;
+  --m3e-snackbar-supporting-text-tracking: 0.0178571429em;
+  // the surface stays dark in both themes, so the action needs the light tone of the primary color
+  --m3e-snackbar-action-text-color: var(--md-sys-color-inverse-primary);
+  box-shadow:
+    0 3px 5px -1px rgba(0, 0, 0, 0.2),
+    0 6px 10px 0 rgba(0, 0, 0, 0.14),
+    0 1px 18px 0 rgba(0, 0, 0, 0.12);
+  border-radius: 4px;
   z-index: 9000;
+}
+
+body.dark-mode m3e-snackbar {
+  --m3e-snackbar-action-text-color: var(--md-sys-color-primary);
+}
+
+@media (max-width: 480px) {
+  m3e-snackbar {
+    --m3e-snackbar-min-width: calc(100vw - 16px);
+    --m3e-snackbar-max-width: calc(100vw - 16px);
+  }
 }
 </style>
