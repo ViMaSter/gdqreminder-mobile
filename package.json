@@ -63,7 +63,7 @@
     "eslint-plugin-vue": "*",
     "jsdom": "^31.0.1",
     "prettier": "^3.10.2",
-    "sass": "^1.108.2",
+    "sass": "^1.109.0",
     "semantic-release": "^26.0.2",
     "typescript": "~5.8.3",
     "vite": "^8.4.1",
