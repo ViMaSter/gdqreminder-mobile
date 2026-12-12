@@ -19,16 +19,15 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.BufferedReader;
-import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.time.Instant;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.List;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 
 public class CalendarManager {
     // event projection array
@@ -264,6 +263,80 @@ public class CalendarManager {
         return ret;
     }
 
+    private static final String TRACKER_EVENTS_URL = "https://gdqreminder.by.vincent.mahn.ke/proxy/tracker/api/v2/events/";
+
+    private static JSONArray fetchResults(String url) throws Exception {
+        System.setProperty("http.agent", "GDQReminderClient/" + BuildConfig.VERSION_NAME);
+        HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
+        try {
+            connection.setRequestMethod("GET");
+            connection.connect();
+            int responseCode = connection.getResponseCode();
+            if (responseCode != HttpURLConnection.HTTP_OK) {
+                throw new Exception("HTTP response code " + responseCode + " for " + url);
+            }
+
+            StringBuilder response = new StringBuilder();
+            try (BufferedReader reader = new BufferedReader(new InputStreamReader(connection.getInputStream()))) {
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    response.append(line);
+                }
+            }
+            return new JSONObject(response.toString()).getJSONArray("results");
+        } finally {
+            connection.disconnect();
+        }
+    }
+
+    /**
+     * Moves an existing event to new times; title, description and location stay as the app wrote them.
+     */
+    static String internalUpdateEventTimes(Context context, long calendarID, String sync_id, long startTime, long endTime) {
+        Cursor cursor = context.getContentResolver().query(
+                CalendarContract.Events.CONTENT_URI,
+                new String[] { CalendarContract.Events._ID },
+                CalendarContract.Events.CALENDAR_ID + " = ? AND " + CalendarContract.Events._SYNC_ID + " = ?",
+                new String[] { String.valueOf(calendarID), sync_id },
+                null
+        );
+        if (cursor == null) {
+            return "no cursor";
+        }
+
+        long eventID;
+        try {
+            if (!cursor.moveToFirst()) {
+                return "";
+            }
+            eventID = cursor.getLong(0);
+        } finally {
+            cursor.close();
+        }
+
+        ContentValues cv = new ContentValues();
+        cv.put(CalendarContract.Events.DTSTART, startTime);
+        cv.put(CalendarContract.Events.DTEND, endTime);
+        Uri eventUri = CalendarContract.Events.CONTENT_URI.buildUpon()
+                .appendPath(Long.toString(eventID))
+                .appendQueryParameter(CalendarContract.CALLER_IS_SYNCADAPTER, "true")
+                .appendQueryParameter(CalendarContract.Calendars.ACCOUNT_NAME, accountName)
+                .appendQueryParameter(CalendarContract.Calendars.ACCOUNT_TYPE, accountType)
+                .build();
+        try {
+            context.getContentResolver().update(eventUri, cv, null, null);
+            return "";
+        } catch (Exception e) {
+            System.out.println("Error updating event times: " + e.getMessage());
+            return String.valueOf(e.getMessage());
+        }
+    }
+
+    /**
+     * Moves the calendar events of all run reminders to the runs' current times. Only times change:
+     * title and description are formatted by the app (src/utilities/calendarEvent.ts), which rewrites
+     * them whenever it loads runs.
+     */
     public static Exception RefreshCalendarData(Context context) {
         // without calendar access there are no events to refresh
         if (!hasCalendarPermission(context)) {
@@ -271,88 +344,47 @@ public class CalendarManager {
         }
 
         try {
-            Instant aroundAMonthAgo = Instant.now().minus(35, ChronoUnit.DAYS);
-            URL uri = new URL("https://gdqreminder.by.vincent.mahn.ke/proxy/tracker/api/v2/events/");
-            System.setProperty("http.agent", "GDQReminderClient/" + BuildConfig.VERSION_NAME);
-            HttpURLConnection connection = (HttpURLConnection) uri.openConnection();
-            connection.setRequestMethod("GET");
-            connection.connect();
-            int responseCode = connection.getResponseCode();
-            if (responseCode != HttpURLConnection.HTTP_OK) {
-                throw new Exception("event HTTP response code: " + responseCode);
+            long calendarID = InsertCalendarIfMissing(context);
+            if (calendarID == -1) {
+                throw new Exception("calendar missing");
             }
 
-            InputStream inputStream = connection.getInputStream();
-            BufferedReader reader = new BufferedReader(new InputStreamReader(inputStream));
-            StringBuilder response = new StringBuilder();
-            String line;
-            while ((line = reader.readLine()) != null) {
-                response.append(line);
+            // run IDs are stored as the events' sync IDs, not their row IDs
+            Set<String> remainingSyncIDs = new HashSet<>();
+            JSONArray trackedEvents = internalGetAllEvents(context).getJSONArray("events");
+            for (int i = 0; i < trackedEvents.length(); i++) {
+                remainingSyncIDs.add(trackedEvents.getJSONObject(i).getString("syncid"));
             }
-            reader.close();
-            inputStream.close();
-            JSONObject eventsResponse = new JSONObject(response.toString());
-            JSONArray results = eventsResponse.getJSONArray("results");
-            String currentEventID = null;
-            for (int i = 0; i < results.length(); i++) {
-                JSONObject event = results.getJSONObject(i);
-                String shortName = event.optString("short", "").toLowerCase();
-                if (shortName.contains("gdq")) {
-                    currentEventID = event.getString("id");
-                    break;
-                }
-            }
-            if (currentEventID == null) {
-                throw new Exception("No event with 'gdq' in short name found.");
-            }
-            uri = new URL("https://gdqreminder.by.vincent.mahn.ke/proxy/tracker/api/v2/events/" + currentEventID + "/runs/");
-            System.setProperty("http.agent", "GDQReminderClient/" + BuildConfig.VERSION_NAME);
-            connection = (HttpURLConnection) uri.openConnection();
-            connection.setRequestMethod("GET");
-            connection.connect();
-            responseCode = connection.getResponseCode();
-            if (responseCode != HttpURLConnection.HTTP_OK) {
-                throw new Exception("run HTTP response code: " + responseCode);
-            }
-            inputStream = connection.getInputStream();
-            reader = new BufferedReader(new InputStreamReader(inputStream));
-            response = new StringBuilder();
-            while ((line = reader.readLine()) != null) {
-                response.append(line);
-            }
-            reader.close();
-            inputStream.close();
-            JSONObject runsResponse = new JSONObject(response.toString());
-            JSONArray runs = runsResponse.getJSONArray("results");
-            JSONArray trackedPKs = internalGetAllEvents(context).getJSONArray("events");
-            List<String> trackedPKsList = new ArrayList<>();
-            for (int i = 0; i < trackedPKs.length(); i++) {
-                // run IDs are stored as the events' sync IDs, not their row IDs
-                trackedPKsList.add(trackedPKs.getJSONObject(i).getString("syncid"));
+            if (remainingSyncIDs.isEmpty()) {
+                return null;
             }
 
-            for (int i = 0; i < runs.length(); i++) {
-                JSONObject fields = runs.getJSONObject(i);
-                String pk = runs.getJSONObject(i).getString("id");
-
-                if (!trackedPKsList.contains(pk)) {
+            // reminders can belong to any event the app shows, not just the newest one
+            Instant now = Instant.now();
+            JSONArray events = fetchResults(TRACKER_EVENTS_URL);
+            for (int i = 0; i < events.length() && !remainingSyncIDs.isEmpty(); i++) {
+                JSONObject event = events.getJSONObject(i);
+                Instant eventStart = CalendarRules.parseTrackerTime(event.getString("datetime"));
+                if (!CalendarRules.isRefreshedEvent(event.optString("short", ""), eventStart, now)) {
                     continue;
                 }
 
-                String displayName = fields.optString("name");
-                if (displayName == null || displayName.isEmpty()) {
-                    displayName = fields.optString("display_name", "");
+                JSONArray runs = fetchResults(TRACKER_EVENTS_URL + event.getString("id") + "/runs/");
+                for (int j = 0; j < runs.length(); j++) {
+                    JSONObject run = runs.getJSONObject(j);
+                    String pk = run.getString("id");
+                    if (!remainingSyncIDs.remove(pk)) {
+                        continue;
+                    }
+
+                    internalUpdateEventTimes(
+                            context,
+                            calendarID,
+                            pk,
+                            CalendarRules.parseTrackerTime(run.getString("starttime")).toEpochMilli(),
+                            CalendarRules.parseTrackerTime(run.getString("endtime")).toEpochMilli()
+                    );
                 }
-                internalUpsertEvent(
-                        context,
-                        InsertCalendarIfMissing(context),
-                        pk,
-                        Instant.parse(fields.getString("starttime")).toEpochMilli(),
-                        Instant.parse(fields.getString("endtime")).toEpochMilli(),
-                        displayName,
-                        fields.getString("description"), // TODO: Copy description from typescript formatting
-                        "https://twitch.tv/gamesdonequick"
-                );
             }
             return null;
         } catch (Exception e) {
