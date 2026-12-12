@@ -56,8 +56,7 @@ const htmlSnackbar = ref<(HTMLElement & {
   dismissible?: boolean;
   duration?: number;
   isActionTaken?: boolean;
-  hidePopover?: () => void;
-  showPopover?: () => void;
+  open?: boolean;
 }) | null>(null);
 const deferredOpenTimer = ref<number | null>(null);
 const hasAction = computed(() => {
@@ -115,8 +114,7 @@ const open = () => {
       dismissible?: boolean;
       duration?: number;
       isActionTaken?: boolean;
-      hidePopover?: () => void;
-      showPopover?: () => void;
+      open?: boolean;
     };
 
     snackbar.duration = duration;
@@ -157,8 +155,9 @@ const open = () => {
       }
     });
 
-    (document.querySelector("m3e-theme") ?? document.body).append(snackbar);
-    snackbar.showPopover?.();
+    document.body.append(snackbar);
+    // m3e-snackbar drives its popover through `open`; calling showPopover() directly gets undone
+    snackbar.open = true;
     htmlSnackbar.value = snackbar;
 
     emit("onOpened");
@@ -212,7 +211,9 @@ const close = (reason?: string) => {
     window.clearTimeout(deferredOpenTimer.value);
     deferredOpenTimer.value = null;
   }
-  htmlSnackbar.value?.hidePopover?.();
+  if (htmlSnackbar.value) {
+    htmlSnackbar.value.open = false;
+  }
   htmlSnackbar.value?.remove();
   htmlSnackbar.value = null;
   window.M3eSnackbar.dismiss();

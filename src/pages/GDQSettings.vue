@@ -318,9 +318,7 @@ m3e-divider {
 }
 
 .switch {
-  margin-left: 1rem;
-  // keeps the inset to the card's edge the previous switches had
-  margin-right: 19px;
+  margin-left: auto;
 }
 
 .info-content {

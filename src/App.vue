@@ -453,6 +453,12 @@ m3e-app-bar {
     }
 }
 
+// since @m3e/web 2.13, the app bar gives its icon buttons a 48px touch target, which
+// leaves too little room for the event name; keep the previous 40px buttons
+m3e-app-bar m3e-icon-button {
+  --_icon-button-min-size: 40px;
+}
+
 m3e-icon-button[slot="leading"] {
   min-width: 3.5rem;
   margin-right: 0.5rem;
