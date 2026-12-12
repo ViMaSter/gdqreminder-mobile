@@ -36,6 +36,8 @@ public class RefreshTimesForCurrentEvent extends ListenableWorker {
 
             ThreadPoolExecutor executor = new ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS, new LinkedBlockingQueue<>());
             executor.execute(runnable);
+            // lets the task finish, then ends the thread instead of keeping one per run alive
+            executor.shutdown();
 
             return null;
         });
