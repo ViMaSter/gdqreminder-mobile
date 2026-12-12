@@ -1,3 +1,6 @@
+// @m3e/web relies on the Popover API (Chrome 114+), but older Android WebViews are still supported;
+// the polyfill only applies itself where the API is missing. Must load before any m3e component.
+import "@oddbird/popover-polyfill";
 import { createApp } from "vue";
 import { createPinia } from "pinia";
 import * as Sentry from "@sentry/vue";

@@ -31,6 +31,7 @@
     "@capawesome/capacitor-android-edge-to-edge-support": "^8.0.8",
     "@m3e/web": "^2.14.1",
     "@material/material-color-utilities": "^0.4.0",
+    "@oddbird/popover-polyfill": "^0.7.3",
     "@sentry/cli": "^4.7.0",
     "@sentry/vue": "^11.24.0",
     "@vitejs/plugin-legacy": "^8.2.4",
