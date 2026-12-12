@@ -129,7 +129,8 @@ jobs:
           java-version: 21
           cache: gradle
 
-      - run: cd android && ./gradlew assembleDebug
+      # also runs the Java unit tests (android/app/src/test), which nothing else in CI does
+      - run: cd android && ./gradlew assembleDebug testDebugUnitTest
         shell: bash
 
       - uses: actions/upload-artifact@v7
