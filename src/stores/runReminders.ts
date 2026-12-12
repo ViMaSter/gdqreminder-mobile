@@ -19,9 +19,15 @@ const reflectInFirestore = async (runs: string[]) => {
     return;
   }
 
-  await setDoc(doc(store, "remindersByUserID", currentUserID), {
-    runs,
-  });
+  try {
+    await setDoc(doc(store, "remindersByUserID", currentUserID), {
+      runs,
+    });
+  } catch (error) {
+    // e.g. permission-denied while the anonymous sign-in hasn't completed (offline start); the
+    // reminder is saved locally and the next change syncs the full list again
+    console.warn(`Local save successful, but failed to update run reminders in firestore`, error);
+  }
 };
 
 export const useRunReminderStore = defineStore(key, {
