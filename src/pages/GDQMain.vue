@@ -1042,6 +1042,14 @@ export default defineComponent({
       });
     };
 
+    // reloads the runs of an event and then re-syncs the calendar with them; loadRuns answers from
+    // the cache right away, so wait for the network request it started in the background
+    const reloadRunsAndSyncCalendar = async (eventID: number) => {
+      await loadRuns(eventID);
+      await inFlightRunRequests.get(eventID);
+      syncCalendar();
+    };
+
     // the initial load runs in the background; re-sync once run data is available
     void initialLoad.then(() => {
       syncFollowedEvents();
@@ -1078,6 +1086,7 @@ export default defineComponent({
       searchActive,
       searchPlaceholder,
       loadRuns,
+      reloadRunsAndSyncCalendar,
       updateCurrentEvent,
       updateCurrentEventToNewest,
       runsByID,

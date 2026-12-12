@@ -304,8 +304,8 @@ const resumeListener = App.addListener("resume", () => {
     return;
   }
 
-  void content.loadRuns(content.currentEventID).catch((error: unknown) => {
-    console.warn("Failed to reload runs after resume", error);
+  void content.reloadRunsAndSyncCalendar(content.currentEventID).catch((error: unknown) => {
+    console.warn("Failed to reload runs and sync the calendar after resume", error);
   });
 });
 
