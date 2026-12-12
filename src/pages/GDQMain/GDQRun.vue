@@ -14,6 +14,7 @@ import { useRunReminderStore } from "@/stores/runReminders";
 import { DateProvider } from "@/interfaces/DateProvider";
 import { useFriendRunReminderStore } from "@/stores/friendRuns";
 import { useSettingsStore } from "@/stores/settings";
+import { runTitle, toCalendarEvent } from "@/utilities/calendarEvent";
 import "@m3e/web/icon";
 
 export default defineComponent({
@@ -74,7 +75,7 @@ export default defineComponent({
 
     const settingsStore = useSettingsStore();
 
-    const runName = (props.runData.display_name.length == 0 ? props.runData.name : props.runData.display_name).replaceAll("\\n", " ");
+    const runName = runTitle(props.runData);
 
     const buildHighlightedParts = (text: string, terms: string[]) => {
       const normalizedTerms = terms
@@ -332,13 +333,7 @@ export default defineComponent({
       }
 
       if (
-        !(await reminderStore.add(
-          this.pk.toString(),
-          this.runName,
-          this.start,
-          this.end,
-          `Runner: ${this.runnerNames.join(", ")}\nCategory: ${this.runData.category}`,
-        ))
+        !(await reminderStore.add(toCalendarEvent(this.runData)))
       ) {
         return;
       }

@@ -1,7 +1,7 @@
 import { defineStore } from "pinia";
 import { store } from "../utilities/firebaseConfig";
 import { setDoc, doc } from "firebase/firestore";
-import Calendar from "@/plugins/calendarPlugin";
+import Calendar, { EventDetails } from "@/plugins/calendarPlugin";
 type RunReminderState = {
   runs: string[];
 };
@@ -43,21 +43,10 @@ export const useRunReminderStore = defineStore(key, {
     allReminders: (state) => state.runs,
   },
   actions: {
-    async add(
-      pk: string,
-      title: string,
-      start: Date,
-      end: Date,
-      description: string,
-    ): Promise<boolean> {
-      const calendarError = await Calendar.upsertEvent({
-        sync_id: pk,
-        title: title,
-        notes: description,
-        location: "https://twitch.tv/gamesdonequick",
-        startDate: start,
-        endDate: end,
-      });
+    /** @param event the run's calendar event, as built by toCalendarEvent() */
+    async add(event: EventDetails): Promise<boolean> {
+      const pk = event.sync_id;
+      const calendarError = await Calendar.upsertEvent(event);
       if (calendarError.error) {
         console.error(
           "Failed to add run reminder to calendar:" + calendarError.error,
@@ -70,6 +59,20 @@ export const useRunReminderStore = defineStore(key, {
       reflectInFirestore(this.$state.runs);
 
       return true;
+    },
+    /**
+     * Writes the calendar events of all reminders and removes the rest.
+     * @param events calendar events of the reminders whose runs are loaded; others are kept as they are
+     */
+    async syncCalendar(events: EventDetails[]): Promise<void> {
+      const reminded = new Set(this.$state.runs);
+      const result = await Calendar.syncEvents({
+        events: events.filter((event) => reminded.has(event.sync_id)),
+        sync_ids: Array.from(this.$state.runs),
+      });
+      if (result.error) {
+        console.warn("Failed to sync run reminders to the calendar: " + result.error);
+      }
     },
     async remove(pk: string): Promise<boolean> {
       this.$state.runs = this.$state.runs.filter((run) => run !== pk);
