@@ -300,6 +300,14 @@ m3e-snackbar {
   z-index: 9000;
 }
 
+// the popover polyfill (WebViews before Chrome 114) marks open popovers with a class instead of
+// :popover-open, which m3e's shadow styles can't see; mirror their open state here
+m3e-snackbar.\:popover-open {
+  visibility: visible;
+  opacity: 1;
+  transform: scaleY(1);
+}
+
 body.dark-mode m3e-snackbar {
   --m3e-snackbar-action-text-color: var(--md-sys-color-primary);
 }
