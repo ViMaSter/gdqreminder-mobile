@@ -33,6 +33,7 @@ import { useRunReminderStore } from "@/stores/runReminders";
 import Base16 from "@/utilities/base16";
 import { useI18n } from 'vue-i18n'
 import { eventShortsToFollow } from "@/utilities/scheduleUpdateTopics";
+import { toCalendarEvent } from "@/utilities/calendarEvent";
 
 import {
   getAuth,
@@ -751,6 +752,7 @@ export default defineComponent({
         await loadEventsAndRuns(roughly8MonthsAgo(), { forceRefresh: true });
         await loadAllEvents(true);
         syncFollowedEvents();
+        syncCalendar();
       } catch (e) {
         console.warn("Refreshing events failed", e);
         // keep the toast vague; the details are one tap away for anyone who wants to report it
@@ -1028,8 +1030,23 @@ export default defineComponent({
       syncFollowedEvents();
     });
 
+    // rewrites the calendar events of all reminders with freshly loaded runs; adding and removing a
+    // reminder updates the calendar on its own
+    const syncCalendar = () => {
+      const events = reminder.allReminders
+        .map((pk) => runsByID.value[pk])
+        .filter((run): run is GDQRunData => run !== undefined)
+        .map(toCalendarEvent);
+      reminder.syncCalendar(events).catch((error: unknown) => {
+        console.warn("Failed to sync run reminders to the calendar", error);
+      });
+    };
+
     // the initial load runs in the background; re-sync once run data is available
-    void initialLoad.then(() => syncFollowedEvents());
+    void initialLoad.then(() => {
+      syncFollowedEvents();
+      syncCalendar();
+    });
 
     reflectColor(
       currentEventName.value,

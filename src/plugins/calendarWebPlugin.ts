@@ -5,6 +5,7 @@ import type {
   CleanupOptions,
   EventDetails,
   EventUpdateResult,
+  SyncOptions,
 } from "./calendarPlugin";
 
 export class CalendarWeb extends WebPlugin implements CalendarPlugin {
@@ -35,5 +36,11 @@ export class CalendarWeb extends WebPlugin implements CalendarPlugin {
       (e) => options.sync_ids.includes(e.sync_id),
     );
     return { error: "" };
+  }
+  async syncEvents(options: SyncOptions): Promise<EventUpdateResult> {
+    for (const event of options.events) {
+      await this.upsertEvent(event);
+    }
+    return this.cleanupEvents({ sync_ids: options.sync_ids });
   }
 }

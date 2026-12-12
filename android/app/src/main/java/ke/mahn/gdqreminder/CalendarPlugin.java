@@ -17,9 +17,12 @@ import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
 
 import org.json.JSONException;
+import org.json.JSONObject;
 
 import java.time.Instant;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 @CapacitorPlugin(
@@ -95,6 +98,63 @@ public class CalendarPlugin extends Plugin {
             }
             resolveWithError(call, CalendarManager.internalCleanupEvents(getContext(), sync_idsToKeep));
         } catch (JSONException e) {
+            resolveWithError(call, e.getMessage());
+        }
+    }
+
+    // Brings the calendar in line with all run reminders. Called without user interaction, so it
+    // never asks for calendar access.
+    @PluginMethod
+    public void syncEvents(PluginCall call) {
+        // without the list of reminders, every event would count as obsolete
+        JSArray sync_ids = call.getArray("sync_ids");
+        if (sync_ids == null) {
+            call.reject("sync_ids missing");
+            return;
+        }
+        if (!hasCalendarPermission()) {
+            resolveWithError(call, "missing permissions");
+            return;
+        }
+
+        long calendarID = CalendarManager.InsertCalendarIfMissing(getContext());
+        if (calendarID == -1) {
+            resolveWithError(call, "calendar missing");
+            return;
+        }
+
+        try {
+            List<String> errors = new ArrayList<>();
+            JSArray events = call.getArray("events", new JSArray());
+            for (int i = 0; i < events.length(); i++) {
+                JSONObject event = events.getJSONObject(i);
+                String sync_id = event.getString("sync_id");
+                String error = CalendarManager.internalUpsertEvent(
+                    getContext(),
+                    calendarID,
+                    sync_id,
+                    Instant.parse(event.getString("startDate")).toEpochMilli(),
+                    Instant.parse(event.getString("endDate")).toEpochMilli(),
+                    event.getString("title"),
+                    event.optString("notes", ""),
+                    event.optString("location", "")
+                );
+                if (error != null && !error.isEmpty()) {
+                    errors.add(sync_id + ": " + error);
+                }
+            }
+
+            ArrayList<String> sync_idsToKeep = new ArrayList<>();
+            for (int i = 0; i < sync_ids.length(); i++) {
+                sync_idsToKeep.add(sync_ids.getString(i));
+            }
+            String cleanupError = CalendarManager.internalCleanupEvents(getContext(), sync_idsToKeep);
+            if (cleanupError != null && !cleanupError.isEmpty()) {
+                errors.add(cleanupError);
+            }
+
+            resolveWithError(call, String.join("; ", errors));
+        } catch (JSONException | DateTimeParseException e) {
             resolveWithError(call, e.getMessage());
         }
     }
