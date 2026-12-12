@@ -7,7 +7,7 @@ export class VersionWeb extends WebPlugin implements VersionPlugin {
     return {
       versionCode: -1,
       versionName: "WEB",
-      isTestLab: false,
+      isGoogleTestDevice: false,
     };
   }
 }

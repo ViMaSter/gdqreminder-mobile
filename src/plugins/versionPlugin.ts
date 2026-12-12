@@ -3,8 +3,8 @@ import { registerPlugin } from "@capacitor/core";
 export interface VersionInfo {
   versionCode: number;
   versionName: string;
-  /** running on a Firebase Test Lab device, e.g. for a Google Play pre-launch report */
-  isTestLab: boolean;
+  /** running on one of Google's automated test devices (Firebase Test Lab or a Google emulator image) */
+  isGoogleTestDevice: boolean;
 }
 export interface VersionPlugin {
   getCurrent(): Promise<VersionInfo>;
