@@ -81,8 +81,17 @@ export const useSettingsStore = defineStore(key, {
   },
   actions: {
     async setDefaults(): Promise<void> {
-      this.setSubscriptionToEventAnnouncements(true);
-      this.setSubscriptionToEventUpdates(true);
+      // e.g. FCM registration fails on devices with TOO_MANY_REGISTRATIONS; the switches in the
+      // settings let the user retry, so a failure here must not surface as an unhandled rejection
+      const results = await Promise.allSettled([
+        this.setSubscriptionToEventAnnouncements(true),
+        this.setSubscriptionToEventUpdates(true),
+      ]);
+      for (const result of results) {
+        if (result.status === "rejected") {
+          console.warn("Failed to apply default subscription", result.reason);
+        }
+      }
     },
     async setSubscriptionToEventAnnouncements(enabled: boolean): Promise<void> {
       try {
