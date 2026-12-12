@@ -3,6 +3,8 @@ package ke.mahn.gdqreminder;
 import android.Manifest;
 
 import androidx.work.ExistingPeriodicWorkPolicy;
+import androidx.work.ExistingWorkPolicy;
+import androidx.work.OneTimeWorkRequest;
 import androidx.work.PeriodicWorkRequest;
 import androidx.work.WorkManager;
 
@@ -34,15 +36,16 @@ import java.util.concurrent.TimeUnit;
 public class CalendarPlugin extends Plugin {
     static final String CALENDAR = "calendar";
 
-    // TODO: Remove calling runnable, rely on background task only
     @Override
     public void load() {
+        WorkManager workManager = WorkManager.getInstance(getContext());
         PeriodicWorkRequest request = new PeriodicWorkRequest.Builder(RefreshTimesForCurrentEvent.class, 15, TimeUnit.MINUTES).build();
-        WorkManager.getInstance(getContext()).enqueueUniquePeriodicWork("RefreshTimesForCurrentEvent", ExistingPeriodicWorkPolicy.UPDATE, request);
+        workManager.enqueueUniquePeriodicWork("RefreshTimesForCurrentEvent", ExistingPeriodicWorkPolicy.UPDATE, request);
 
-        Runnable runnable = () -> CalendarManager.RefreshCalendarData(getContext());
-
-        new Thread(runnable).start();
+        // the periodic work keeps its schedule, so refresh once right away as well; KEEP skips this
+        // while a launch refresh is still pending or running
+        OneTimeWorkRequest onLaunch = new OneTimeWorkRequest.Builder(RefreshTimesForCurrentEvent.class).build();
+        workManager.enqueueUniqueWork("RefreshTimesForCurrentEventOnLaunch", ExistingWorkPolicy.KEEP, onLaunch);
     }
 
     private boolean hasCalendarPermission() {
