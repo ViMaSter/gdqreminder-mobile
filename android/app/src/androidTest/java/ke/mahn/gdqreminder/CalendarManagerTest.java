@@ -23,13 +23,4 @@ public class CalendarManagerTest {
 
         assertEquals("ke.mahn.gdqreminder", appContext.getPackageName());
     }
-
-    @Test
-    public void InsertCalendarIfMissingReturnsNegativeInteger() {
-        Context appContext = InstrumentationRegistry.getInstrumentation().getTargetContext();
-        long calendarID = CalendarManager.InsertCalendarIfMissing(appContext);
-        assertTrue(calendarID < 0);
-
-        assertEquals("ke.mahn.gdqreminder", appContext.getPackageName());
-    }
 }

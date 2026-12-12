@@ -116,7 +116,7 @@ public class CalendarManager {
         }
     }
 
-    // TODO: test static methods using: https://stackoverflow.com/a/21344530/1088653 + https://stackoverflow.com/a/52883646/1088653
+    // which events to remove is decided by CalendarRules.eventIDsToDelete, covered by unit tests
     static String internalCleanupEvents(Context context, ArrayList<String> sync_idsToKeep) throws JSONException {
         long calendarID = InsertCalendarIfMissing(context);
         if (calendarID == -1) {
@@ -130,12 +130,9 @@ public class CalendarManager {
             sync_idToId.put(event.getString("syncid"), event.getString("id"));
         }
 
-        for (String sync_id : sync_idToId.keySet()) {
-            if(sync_idsToKeep.contains(sync_id)) {
-                continue;
-            }
+        for (String eventID : CalendarRules.eventIDsToDelete(sync_idToId, sync_idsToKeep)) {
             Uri deleteUri = CalendarContract.Events.CONTENT_URI.buildUpon()
-                .appendPath(sync_idToId.get(sync_id))
+                .appendPath(eventID)
                 .appendQueryParameter(CalendarContract.CALLER_IS_SYNCADAPTER, "true")
                 .appendQueryParameter(CalendarContract.Calendars.ACCOUNT_NAME, accountName)
                 .appendQueryParameter(CalendarContract.Calendars.ACCOUNT_TYPE, accountType)
