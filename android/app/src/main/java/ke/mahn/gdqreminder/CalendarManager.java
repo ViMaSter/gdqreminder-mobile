@@ -1,16 +1,14 @@
 package ke.mahn.gdqreminder;
 
-import static androidx.core.content.PermissionChecker.PERMISSION_GRANTED;
-
+import android.Manifest;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Context;
+import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.net.Uri;
 import android.provider.CalendarContract;
 
-import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 
 import com.getcapacitor.JSArray;
@@ -52,22 +50,16 @@ public class CalendarManager {
     private static final int PROJECTION_DTSTART_INDEX = 5;
     @SuppressWarnings("SpellCheckingInspection")
     private static final int PROJECTION_DTEND_INDEX = 6;
-    public static int code = 0xca13;
-    static String accountName = "GDQReminder";
-    static String accountType = BuildConfig.APPLICATION_ID + ".account";
+    // The calendar is a local account, which Android identifies by name and type only. Debug and
+    // release builds can be installed side by side, so each needs its own name: otherwise both
+    // treat the same calendar as theirs and remove each other's events. Release builds keep the
+    // original name, so existing calendars are found again.
+    static String accountName = BuildConfig.DEBUG ? "GDQReminder (Debug)" : "GDQReminder";
+    static String accountType = CalendarContract.ACCOUNT_TYPE_LOCAL;
 
-    static boolean checkPermission(AppCompatActivity activity, Context context, int callbackId, String... permissionsId) {
-        boolean permissions = true;
-        for (String p : permissionsId) {
-            permissions = permissions && ContextCompat.checkSelfPermission(context, p) == PERMISSION_GRANTED;
-        }
-
-        if (!permissions)
-        {
-            ActivityCompat.requestPermissions(activity, permissionsId, callbackId);
-            return false;
-        }
-        return true;
+    static boolean hasCalendarPermission(Context context) {
+        return ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
+            && ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_CALENDAR) == PackageManager.PERMISSION_GRANTED;
     }
 
     public static long InsertCalendarIfMissing(Context context) {
@@ -75,9 +67,15 @@ public class CalendarManager {
         Uri calUri = CalendarContract.Calendars.CONTENT_URI;
 
         String[] projection = new String[] { CalendarContract.Calendars._ID };
-        Cursor cursor = resolver.query(calUri, projection, CalendarContract.Calendars.ACCOUNT_NAME + " = ?", new String[] { accountName }, null);
+        Cursor cursor = resolver.query(
+                calUri,
+                projection,
+                CalendarContract.Calendars.ACCOUNT_NAME + " = ? AND " + CalendarContract.Calendars.ACCOUNT_TYPE + " = ?",
+                new String[] { accountName, accountType },
+                null
+        );
 
-        // if we have one GDQ calendar return and destroy any other calendars
+        // if we have one calendar of our own, return it and remove duplicates of it
         if (cursor != null && cursor.moveToFirst()) {
             long firstCalenderID = cursor.getLong(0);
 
@@ -94,7 +92,7 @@ public class CalendarManager {
 
         ContentValues cv = new ContentValues();
         cv.put(CalendarContract.Calendars.ACCOUNT_NAME, accountName);
-        cv.put(CalendarContract.Calendars.ACCOUNT_TYPE, CalendarContract.ACCOUNT_TYPE_LOCAL);
+        cv.put(CalendarContract.Calendars.ACCOUNT_TYPE, accountType);
         cv.put(CalendarContract.Calendars.NAME, accountName);
         cv.put(CalendarContract.Calendars.CALENDAR_DISPLAY_NAME, accountName);
         cv.put(CalendarContract.Calendars.CALENDAR_COLOR, 0x7b1bdc);
@@ -148,9 +146,22 @@ public class CalendarManager {
     }
 
     public static String internalUpsertEvent(Context context, long calendarID, String sync_id, long startTime, long endTime, String title, String description, String location) {
-        Cursor cursor = context.getContentResolver().query(CalendarContract.Events.CONTENT_URI, new String[] { CalendarContract.Events._ID }, CalendarContract.Events._SYNC_ID + " = ?", new String[] { sync_id }, null);
-        if (cursor != null && cursor.moveToFirst()) {
-            return UpdateEvent(context, calendarID, cursor.getLong(0), startTime, endTime, title, description, location);
+        // only look in our own calendar; other calendars may use the same sync IDs
+        Cursor cursor = context.getContentResolver().query(
+                CalendarContract.Events.CONTENT_URI,
+                new String[] { CalendarContract.Events._ID },
+                CalendarContract.Events.CALENDAR_ID + " = ? AND " + CalendarContract.Events._SYNC_ID + " = ?",
+                new String[] { String.valueOf(calendarID), sync_id },
+                null
+        );
+        if (cursor != null) {
+            try {
+                if (cursor.moveToFirst()) {
+                    return UpdateEvent(context, calendarID, cursor.getLong(0), startTime, endTime, title, description, location);
+                }
+            } finally {
+                cursor.close();
+            }
         }
 
         return CreateEvent(context, calendarID, sync_id, startTime, endTime, title, description, location);
@@ -256,6 +267,11 @@ public class CalendarManager {
     }
 
     public static Exception RefreshCalendarData(Context context) {
+        // without calendar access there are no events to refresh
+        if (!hasCalendarPermission(context)) {
+            return null;
+        }
+
         try {
             Instant aroundAMonthAgo = Instant.now().minus(35, ChronoUnit.DAYS);
             URL uri = new URL("https://gdqreminder.by.vincent.mahn.ke/proxy/tracker/api/v2/events/");
@@ -313,7 +329,8 @@ public class CalendarManager {
             JSONArray trackedPKs = internalGetAllEvents(context).getJSONArray("events");
             List<String> trackedPKsList = new ArrayList<>();
             for (int i = 0; i < trackedPKs.length(); i++) {
-                trackedPKsList.add(trackedPKs.getJSONObject(i).getString("id"));
+                // run IDs are stored as the events' sync IDs, not their row IDs
+                trackedPKsList.add(trackedPKs.getJSONObject(i).getString("syncid"));
             }
 
             for (int i = 0; i < runs.length(); i++) {
