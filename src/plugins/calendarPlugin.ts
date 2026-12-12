@@ -15,9 +15,14 @@ export interface EventDetails {
   endDate: Date;
 }
 
+export interface CleanupOptions {
+  /** sync IDs (run PKs) of the events to keep; every other event of the app's calendar is removed */
+  sync_ids: string[];
+}
+
 export interface CalendarPlugin {
   upsertEvent(options: EventDetails): Promise<EventUpdateResult>; // TODO: update global state, instead of individual updates
-  cleanupEvents(options: { sync_ids: string[] }): Promise<EventUpdateResult>; // TODO: convert options to typed class
+  cleanupEvents(options: CleanupOptions): Promise<EventUpdateResult>;
 }
 
 const Calendar = registerPlugin<CalendarPlugin>("Calendar", {
