@@ -10,6 +10,15 @@ import { Capacitor } from "@capacitor/core";
 import { EdgeToEdge } from "@capawesome/capacitor-android-edge-to-edge-support";
 import { createI18n } from 'vue-i18n'
 import { useSettingsStore } from "./stores/settings";
+import Version from "./plugins/versionPlugin";
+
+// FCM registration fails on Google's test devices (Play pre-launch reports), which have
+// registered too many apps; on real devices these errors still get reported
+const testLabNoise = [/TOO_MANY_REGISTRATIONS/, /Cant subscribe to topic/];
+const isTestLabNoise = (event: Sentry.ErrorEvent) =>
+  [event.message, event.logentry?.message, ...(event.exception?.values ?? []).map((value) => value.value)].some(
+    (text) => !!text && testLabNoise.some((pattern) => pattern.test(text)),
+  );
 
 async function fetchLocale(languageCode: string): Promise<any> {
   const response = await fetch(`/i18n/${languageCode}.json`);
@@ -57,6 +66,9 @@ async function fetchLocale(languageCode: string): Promise<any> {
   app.use(i18n)
   // disable sentry in dev mode
   if (Capacitor.getPlatform() !== "web") {
+    const isTestLab = await Version.getCurrent()
+      .then((version) => version.isTestLab === true)
+      .catch(() => false);
     Sentry.init({
       app,
       dsn: "https://7cc331a1d01f4e78a7aab7e341705060@o489289.ingest.sentry.io/6470411",
@@ -82,6 +94,7 @@ async function fetchLocale(languageCode: string): Promise<any> {
         /Network request failed/i,
         /Load failed/i,
       ],
+      beforeSend: (event) => (isTestLab && isTestLabNoise(event) ? null : event),
       tracesSampleRate: 1.0,
     });
   }
