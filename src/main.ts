@@ -12,12 +12,12 @@ import { createI18n } from 'vue-i18n'
 import { useSettingsStore } from "./stores/settings";
 import Version from "./plugins/versionPlugin";
 
-// FCM registration fails on Google's test devices (Play pre-launch reports), which have
-// registered too many apps; on real devices these errors still get reported
-const testLabNoise = [/TOO_MANY_REGISTRATIONS/, /Cant subscribe to topic/];
-const isTestLabNoise = (event: Sentry.ErrorEvent) =>
+// FCM registration fails on Google's test devices, which have registered too many apps;
+// on real devices these errors still get reported
+const testDeviceNoise = [/TOO_MANY_REGISTRATIONS/, /Cant subscribe to topic/];
+const isTestDeviceNoise = (event: Sentry.ErrorEvent) =>
   [event.message, event.logentry?.message, ...(event.exception?.values ?? []).map((value) => value.value)].some(
-    (text) => !!text && testLabNoise.some((pattern) => pattern.test(text)),
+    (text) => !!text && testDeviceNoise.some((pattern) => pattern.test(text)),
   );
 
 async function fetchLocale(languageCode: string): Promise<any> {
@@ -66,8 +66,8 @@ async function fetchLocale(languageCode: string): Promise<any> {
   app.use(i18n)
   // disable sentry in dev mode
   if (Capacitor.getPlatform() !== "web") {
-    const isTestLab = await Version.getCurrent()
-      .then((version) => version.isTestLab === true)
+    const isGoogleTestDevice = await Version.getCurrent()
+      .then((version) => version.isGoogleTestDevice === true)
       .catch(() => false);
     Sentry.init({
       app,
@@ -94,9 +94,11 @@ async function fetchLocale(languageCode: string): Promise<any> {
         /Network request failed/i,
         /Load failed/i,
       ],
-      beforeSend: (event) => (isTestLab && isTestLabNoise(event) ? null : event),
+      beforeSend: (event) => (isGoogleTestDevice && isTestDeviceNoise(event) ? null : event),
       tracesSampleRate: 1.0,
     });
+    // shows on every event whether the noise filter above considered the device one of Google's
+    Sentry.setTag("google_test_device", String(isGoogleTestDevice));
   }
 
   app.mount("#app");

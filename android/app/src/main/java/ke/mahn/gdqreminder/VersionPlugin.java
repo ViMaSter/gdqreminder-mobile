@@ -1,5 +1,6 @@
 package ke.mahn.gdqreminder;
 
+import android.os.Build;
 import android.provider.Settings;
 
 import com.getcapacitor.JSObject;
@@ -16,10 +17,13 @@ public class VersionPlugin extends Plugin {
         JSObject ret = new JSObject();
         ret.put("versionCode", BuildConfig.VERSION_CODE);
         ret.put("versionName", BuildConfig.VERSION_NAME);
-        // set on Firebase Test Lab devices, which also run Google Play's pre-launch reports
         ret.put(
-            "isTestLab",
-            "true".equals(Settings.System.getString(getContext().getContentResolver(), "firebase.test.lab"))
+            "isGoogleTestDevice",
+            TestDeviceRules.isGoogleTestDevice(
+                Settings.System.getString(getContext().getContentResolver(), "firebase.test.lab"),
+                Build.MODEL,
+                BuildConfig.DEBUG
+            )
         );
         call.resolve(ret);
     }
