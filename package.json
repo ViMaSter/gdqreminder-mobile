@@ -59,7 +59,7 @@
     "@vue/test-utils": "^2.6.0",
     "eslint": "^10.16.0",
     "eslint-plugin-vue": "*",
-    "jsdom": "^31.0.1",
+    "jsdom": "^31.3.0",
     "prettier": "^3.10.2",
     "sass": "^1.109.0",
     "semantic-release": "^26.0.2",
