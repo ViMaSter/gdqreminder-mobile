@@ -32,7 +32,7 @@
     "@m3e/web": "^2.14.1",
     "@material/material-color-utilities": "^0.4.0",
     "@oddbird/popover-polyfill": "^0.7.3",
-    "@sentry/cli": "^4.7.0",
+    "@sentry/cli": "^4.9.0",
     "@sentry/vue": "^11.28.0",
     "@vitejs/plugin-legacy": "^8.2.4",
     "@webcomponents/webcomponentsjs": "^2.8.1",
