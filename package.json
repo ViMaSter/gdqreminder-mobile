@@ -29,7 +29,7 @@
     "@capacitor/keyboard": "^9.0.0",
     "@capacitor/push-notifications": "^9.0.2",
     "@capawesome/capacitor-android-edge-to-edge-support": "^9.0.0",
-    "@m3e/web": "^2.14.1",
+    "@m3e/web": "^2.15.1",
     "@material/material-color-utilities": "^0.4.0",
     "@oddbird/popover-polyfill": "^0.7.3",
     "@sentry/cli": "^4.9.0",
