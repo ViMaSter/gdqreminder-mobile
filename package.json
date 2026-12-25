@@ -21,10 +21,10 @@
   "dependencies": {
     "@capacitor-community/fcm": "^8.2.2",
     "@capacitor-firebase/authentication": "^9.0.0",
-    "@capacitor/android": "^9.1.1",
+    "@capacitor/android": "^9.2.1",
     "@capacitor/app": "^9.0.3",
     "@capacitor/app-launcher": "^9.0.3",
-    "@capacitor/core": "^9.1.1",
+    "@capacitor/core": "^9.2.1",
     "@capacitor/device": "^9.0.3",
     "@capacitor/keyboard": "^9.0.0",
     "@capacitor/push-notifications": "^9.0.3",
@@ -45,7 +45,7 @@
     "vue-router": "5.7.6"
   },
   "devDependencies": {
-    "@capacitor/cli": "^9.1.1",
+    "@capacitor/cli": "^9.2.1",
     "@playwright/experimental-ct-vue": "^1.62.1",
     "@rushstack/eslint-patch": "^1.16.1",
     "@semantic-release/git": "^12.0.0",
