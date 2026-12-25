@@ -34,7 +34,7 @@
     "@oddbird/popover-polyfill": "^0.7.3",
     "@sentry/cli": "^4.9.0",
     "@sentry/vue": "^11.29.0",
-    "@vitejs/plugin-legacy": "^8.2.4",
+    "@vitejs/plugin-legacy": "^8.2.7",
     "@webcomponents/webcomponentsjs": "^2.8.1",
     "conventional-changelog-conventionalcommits": "^10.4.2",
     "firebase": "^13.5.1",
