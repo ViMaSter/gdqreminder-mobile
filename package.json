@@ -36,7 +36,7 @@
     "@sentry/vue": "^11.29.0",
     "@vitejs/plugin-legacy": "^8.2.4",
     "@webcomponents/webcomponentsjs": "^2.8.1",
-    "conventional-changelog-conventionalcommits": "^10.4.2",
+    "conventional-changelog-conventionalcommits": "^10.4.3",
     "firebase": "^13.5.1",
     "ky": "^2.2.0",
     "pinia": "^4.1.1",
